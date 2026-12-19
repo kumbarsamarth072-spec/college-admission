@@ -1,0 +1,4 @@
+Options -Indexes
+<FilesMatch "(?i)^(database\.sql|README\.md|TESTING\.md|Dockerfile|\.gitignore|config\..*\.php)$">
+    Require all denied
+</FilesMatch>

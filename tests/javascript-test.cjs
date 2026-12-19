@@ -1,0 +1,31 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+const fields = {};
+for (const k of ['sslc_marks','sslc_total','puc_marks','puc_total','dob','course1','course2'])
+  fields[k]={value:'',setCustomValidity(v){this.error=v}};
+const nodes={sslc_percentage:{},puc_percentage:{},error:{}};
+const files=[{files:[]}];
+const events={};
+const form={elements:fields,addEventListener(k,fn){events[k]=fn},querySelectorAll(){return files}};
+let prevented=false;
+const context={window:{},document:{getElementById(id){return id==='admission'?form:nodes[id]}}};
+vm.createContext(context);
+vm.runInContext(fs.readFileSync(path.join(__dirname,'../script.js'),'utf8'),context);
+fields.sslc_marks.value='550';fields.sslc_total.value='625';fields.puc_marks.value='510';fields.puc_total.value='600';events.input();
+assert.equal(nodes.sslc_percentage.value,'88.00%');assert.equal(nodes.puc_percentage.value,'85.00%');
+fields.sslc_marks.value='626';events.input();assert.equal(nodes.sslc_percentage.value,'');assert.ok(fields.sslc_marks.error);
+fields.sslc_marks.value='0';events.input();assert.equal(nodes.sslc_percentage.value,'0.00%');assert.equal(fields.sslc_marks.error,'');
+fields.sslc_total.value='0';events.input();assert.equal(nodes.sslc_percentage.value,'');
+fields.course1.value='CSE';fields.course2.value='CSE';events.submit({preventDefault(){prevented=true}});assert.ok(prevented);
+fields.course2.value='ISE';files[0].files=[{size:2097153}];assert.equal(context.validate(),false);
+files[0].files=[{size:2097152}];assert.equal(context.validate(),true);
+console.log('PASS: percentage, invalid marks, zero denominator, duplicate courses and file limits (JavaScript fallback).');
+// Exercise the jQuery event registration branch using a test double.
+const jqEvents={};
+context.window.jQuery=true;context.jQuery=x=>({on(k,fn){jqEvents[k]=fn}});
+vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../script.js'),'utf8'),{window:context.window,jQuery:context.jQuery,document:context.document});
+assert.equal(typeof jqEvents.submit,'function');assert.equal(typeof jqEvents.change,'function');
+fields.course2.value='CSE';prevented=false;jqEvents.submit({preventDefault(){prevented=true}});assert.ok(prevented);
+console.log('PASS: jQuery event wiring and duplicate-course submission prevention (test double).');

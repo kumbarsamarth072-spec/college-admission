@@ -1,0 +1,7 @@
+config.local.php
+*.pem
+*.key
+.env
+tests/
+.git/
+database.sql
